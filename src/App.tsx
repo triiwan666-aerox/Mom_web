@@ -11,6 +11,7 @@ import {
   INITIAL_ORDERS,
   INITIAL_PRODUCTS,
   INITIAL_STORE_SETTINGS,
+  resolveAssetUrl,
 } from './data/initialData';
 import {
   CartItem,
@@ -30,13 +31,49 @@ const STORAGE_KEYS = {
   THEME: 'moncheri_theme_v1',
 };
 
-function loadFromStorage<T>(key: string, fallback: T): T {
+function loadArrayFromStorage<T>(key: string, fallback: T[]): T[] {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
   } catch {
     return fallback;
+  }
+}
+
+function loadSettingsFromStorage(): StoreSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    if (!raw) return INITIAL_STORE_SETTINGS;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return INITIAL_STORE_SETTINGS;
+    }
+    return {
+      ...INITIAL_STORE_SETTINGS,
+      ...parsed,
+      availableDates:
+        Array.isArray(parsed.availableDates) && parsed.availableDates.length > 0
+          ? parsed.availableDates
+          : INITIAL_STORE_SETTINGS.availableDates,
+    };
+  } catch {
+    return INITIAL_STORE_SETTINGS;
+  }
+}
+
+function loadThemeFromStorage(): ThemePreset {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (!raw) return 'natural';
+    const parsed = JSON.parse(raw);
+    if (parsed === 'natural' || parsed === 'retro' || parsed === 'noir') {
+      return parsed;
+    }
+    return 'natural';
+  } catch {
+    return 'natural';
   }
 }
 
@@ -47,24 +84,44 @@ const THEME_OPTIONS: { id: ThemePreset; label: string }[] = [
 ];
 
 export default function App() {
-  const [products, setProducts] = useState<Product[]>(() =>
-    loadFromStorage<Product[]>(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS),
-  );
-  const [settings, setSettings] = useState<StoreSettings>(() =>
-    loadFromStorage<StoreSettings>(STORAGE_KEYS.SETTINGS, INITIAL_STORE_SETTINGS),
-  );
-  const [orders, setOrders] = useState<OrderRecord[]>(() => {
-    const stored = loadFromStorage<OrderRecord[]>(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
-    return stored.map((o) =>
-      o.whatsappText ? o : { ...o, whatsappText: buildWhatsappMessage(o, INITIAL_STORE_SETTINGS) },
-    );
+  const [products, setProducts] = useState<Product[]>(() => {
+    const loaded = loadArrayFromStorage<Product>(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS);
+    if (loaded.length === 0) return INITIAL_PRODUCTS;
+    return loaded.map((p) => ({
+      ...p,
+      image: resolveAssetUrl(p.image),
+      variants: Array.isArray(p.variants) && p.variants.length > 0 ? p.variants : INITIAL_PRODUCTS[0].variants,
+      addOns: Array.isArray(p.addOns) ? p.addOns : [],
+    }));
   });
-  const [cart, setCart] = useState<CartItem[]>(() =>
-    loadFromStorage<CartItem[]>(STORAGE_KEYS.CART, []),
-  );
-  const [theme, setTheme] = useState<ThemePreset>(() =>
-    loadFromStorage<ThemePreset>(STORAGE_KEYS.THEME, 'natural'),
-  );
+  const [settings, setSettings] = useState<StoreSettings>(() => loadSettingsFromStorage());
+  const [orders, setOrders] = useState<OrderRecord[]>(() => {
+    const stored = loadArrayFromStorage<OrderRecord>(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
+    return stored
+      .filter((o) => o && typeof o === 'object' && Array.isArray(o.items))
+      .map((o) => {
+        const normalizedItems = o.items.map((item) => ({
+          ...item,
+          image: resolveAssetUrl(item.image),
+          selectedAddOns: Array.isArray(item.selectedAddOns) ? item.selectedAddOns : [],
+        }));
+        const normalizedOrder = { ...o, items: normalizedItems };
+        return normalizedOrder.whatsappText
+          ? normalizedOrder
+          : { ...normalizedOrder, whatsappText: buildWhatsappMessage(normalizedOrder, INITIAL_STORE_SETTINGS) };
+      });
+  });
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    const loaded = loadArrayFromStorage<CartItem>(STORAGE_KEYS.CART, []);
+    return loaded
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => ({
+        ...item,
+        image: resolveAssetUrl(item.image),
+        selectedAddOns: Array.isArray(item.selectedAddOns) ? item.selectedAddOns : [],
+      }));
+  });
+  const [theme, setTheme] = useState<ThemePreset>(() => loadThemeFromStorage());
 
   const [isSellerMode, setIsSellerMode] = useState(false);
   const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);

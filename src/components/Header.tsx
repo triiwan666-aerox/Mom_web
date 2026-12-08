@@ -17,7 +17,7 @@ export function Header({
     <header
       className="sticky top-0 z-30 border-b backdrop-blur-md"
       style={{
-        backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)',
+        backgroundColor: 'var(--bg-canvas)',
         borderColor: 'var(--border-subtle)',
       }}
     >
