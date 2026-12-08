@@ -1,0 +1,6 @@
+{
+  "name": "MonCheri",
+  "description": "Aplikasi pemesanan kue online dan pre-order patisserie artisanal MonCheri dengan kustomisasi varian, generator pesan WhatsApp, dan rekap produksi harian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
